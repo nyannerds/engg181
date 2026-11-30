@@ -1,0 +1,21 @@
+# Quartus build output
+db/
+incremental_db/
+*.rpt
+*.summary
+*.done
+*.pin
+*.pof
+*.smsg
+*.qws
+*.jdi
+*.sld
+greybox_tmp/
+# Keep the .sof out of git; rebuild it with Quartus
+*.sof
+
+# ModelSim
+sim/work/
+sim/transcript
+sim/*.wlf
+sim/modelsim.ini

@@ -127,7 +127,6 @@ module text_overlay (
     input  wire [9:0] y,
     input  wire [2:0] state,
     input  wire       run,       // SW0
-    input  wire       mode_1p,   // SW1
     input  wire       winner,
     input  wire [3:0] score1,
     input  wire [3:0] score2,
@@ -138,8 +137,7 @@ module text_overlay (
 
     // ---- messages -------------------------------------------------------
     localparam M_NONE = 4'd0,  M_PONG = 4'd1,  M_PRESS = 4'd2, M_SW0  = 4'd3,
-               M_1P   = 4'd4,  M_2P   = 4'd5,  M_P1W   = 4'd6, M_P2W  = 4'd7,
-               M_YOUW = 4'd8,  M_CPUW = 4'd9,  M_PAUSE = 4'd10;
+               M_2P   = 4'd4,  M_P1W  = 4'd5,  M_P2W   = 4'd6, M_PAUSE = 4'd7;
 
     function [95:0] msg_str;   // right-aligned: last char in bits [7:0]
         input [3:0] id;
@@ -147,12 +145,9 @@ module text_overlay (
             M_PONG:  msg_str = "PONG";
             M_PRESS: msg_str = "PRESS A KEY";
             M_SW0:   msg_str = "SW0 UP";
-            M_1P:    msg_str = "1P VS CPU";
             M_2P:    msg_str = "2 PLAYER";
             M_P1W:   msg_str = "P1 WINS";
             M_P2W:   msg_str = "P2 WINS";
-            M_YOUW:  msg_str = "YOU WIN";
-            M_CPUW:  msg_str = "CPU WINS";
             M_PAUSE: msg_str = "PAUSED";
             default: msg_str = 96'd0;
         endcase
@@ -164,12 +159,9 @@ module text_overlay (
             M_PONG:  msg_len = 4'd4;
             M_PRESS: msg_len = 4'd11;
             M_SW0:   msg_len = 4'd6;
-            M_1P:    msg_len = 4'd9;
             M_2P:    msg_len = 4'd8;
             M_P1W:   msg_len = 4'd7;
             M_P2W:   msg_len = 4'd7;
-            M_YOUW:  msg_len = 4'd7;
-            M_CPUW:  msg_len = 4'd8;
             M_PAUSE: msg_len = 4'd6;
             default: msg_len = 4'd0;
         endcase
@@ -183,11 +175,10 @@ module text_overlay (
             S_TITLE: begin
                 m_a = M_PONG;
                 m_b = run ? M_PRESS : M_SW0;
-                m_c = mode_1p ? M_1P : M_2P;
+                m_c = M_2P;
             end
             S_OVER: begin
-                m_a = mode_1p ? (winner ? M_CPUW : M_YOUW)
-                              : (winner ? M_P2W  : M_P1W);
+                m_a = winner ? M_P2W : M_P1W;
                 m_b = M_PRESS;
             end
             default:

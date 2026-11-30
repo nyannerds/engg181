@@ -1,5 +1,5 @@
 // tb_pong_game.v - plays whole matches of the game logic with a fast tick.
-// P1 is a simple bot that tracks the ball; P2 is the built-in CPU (1P mode).
+// Both paddles are driven by simple bots that track the ball (P2 is slower).
 // Checks: title -> start, pause freezes the ball, ball and paddles stay in
 // the court, rallies happen (paddle hits), power-ups spawn, the match ends
 // at WIN_SCORE, and game over returns to the title on a key press.
@@ -16,8 +16,8 @@ module tb_pong_game;
 
     reg        rst = 1;
     reg [3:0]  key = 0;
-    reg        sw_run = 1, sw_1p = 1, sw_pu = 1;
-    reg [1:0]  sw_diff = 2'd1;
+    reg        sw_run = 1, sw_pu = 1;
+    integer    bot2_period = 7;   // P2 bot reacts every N frames
     reg        bot_on = 0;
 
     wire [2:0] state;
@@ -31,7 +31,7 @@ module tb_pong_game;
 
     pong_game dut (
         .clk(clk), .rst(rst), .tick(tick), .key(key),
-        .sw_run(sw_run), .sw_1p(sw_1p), .sw_pu(sw_pu), .sw_diff(sw_diff),
+        .sw_run(sw_run), .sw_pu(sw_pu),
         .state(state), .score1(score1), .score2(score2), .winner(winner),
         .ball_x(ball_x), .ball_y(ball_y), .ball_fast(ball_fast),
         .p1_y(p1_y), .p1_h(p1_h), .p2_y(p2_y), .p2_h(p2_h),
@@ -40,7 +40,7 @@ module tb_pong_game;
     );
 
     // ---- P1 bot: follow the ball, but aim with the paddle edge so it puts
-    // spin on returns (a flat return is too easy for the CPU) -------------
+    // spin on returns (a flat return is too easy to catch) -------------
     integer bot_cnt = 0;
     integer aim;
     always @(posedge clk) if (tick && bot_on) begin
@@ -50,6 +50,17 @@ module tb_pong_game;
             if (ball_y + 4 + 4 < p1_y + p1_h/2 + aim)      key[3:2] <= 2'b10;
             else if (ball_y + 4 > p1_y + p1_h/2 + aim + 4) key[3:2] <= 2'b01;
             else                                           key[3:2] <= 2'b00;
+        end
+    end
+
+    // ---- P2 bot: plain tracking, slower than P1 so points get decided ----
+    integer bot2_cnt = 0;
+    always @(posedge clk) if (tick && bot_on) begin
+        bot2_cnt = bot2_cnt + 1;
+        if (bot2_cnt % bot2_period == 0) begin
+            if (ball_y + 4 + 4 < p2_y + p2_h/2)      key[1:0] <= 2'b10;
+            else if (ball_y + 4 > p2_y + p2_h/2 + 4) key[1:0] <= 2'b01;
+            else                                     key[1:0] <= 2'b00;
         end
     end
 
@@ -134,7 +145,7 @@ module tb_pong_game;
             wait_ticks(OVER_LOCKOUT + 5);
             press_key;
             if (state !== S_TITLE) begin $display("FAIL game over did not return to TITLE"); errors = errors + 1; end
-            sw_diff = 2'd3;     // second match against the hardest CPU
+            bot2_period = 4;    // second match: faster P2 bot
         end
 
         $display("steep returns=%0d  paddle hits=%0d  box spawns=%0d  collected=%0d  effect seen=%0d  fast seen=%0d",

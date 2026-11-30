@@ -1,5 +1,5 @@
 // pong_game.v - all game logic (no video), updated once per frame.
-// Modules: pong_game (wiring), game_fsm, ball_ctrl, paddle_ctrl, cpu_ai,
+// Modules: pong_game (wiring), game_fsm, ball_ctrl, paddle_ctrl,
 //          powerup_ctrl, lfsr16
 
 // ======================================================================
@@ -15,9 +15,7 @@ module pong_game (
     input  wire [3:0]         key,       // 1 = pressed. [3] P1 up, [2] P1 down,
                                          //              [1] P2 up, [0] P2 down
     input  wire               sw_run,    // SW0: run / pause
-    input  wire               sw_1p,     // SW1: 1 = vs CPU
     input  wire               sw_pu,     // SW2: power-ups on
-    input  wire [1:0]         sw_diff,   // SW4..3: CPU difficulty
     output wire [2:0]         state,
     output wire [3:0]         score1,
     output wire [3:0]         score2,
@@ -62,21 +60,9 @@ module pong_game (
     wire [1:0] p2_size = (p2_fx[0] && !p2_fx[1]) ? 2'd2 :
                          (p2_fx[1] && !p2_fx[0]) ? 2'd0 : 2'd1;
 
-    // ---- CPU opponent ---------------------------------------------------
-    wire       cpu_up, cpu_down;
-    wire [3:0] cpu_speed;
-
-    cpu_ai u_cpu (
-        .clk(clk), .rst(rst), .tick(tick), .difficulty(sw_diff),
-        .tracking((state == S_PLAY) && ball_dir), .rnd(rnd),
-        .ball_y(ball_y), .paddle_y(p2_y), .paddle_h(p2_h),
-        .up(cpu_up), .down(cpu_down), .speed(cpu_speed)
-    );
-
     // ---- paddles --------------------------------------------------------
     wire [3:0] p1_speed  = p1_fx[2] ? PADDLE_SPEED / 2 : PADDLE_SPEED;
-    wire [3:0] p2_base   = sw_1p ? cpu_speed : PADDLE_SPEED;
-    wire [3:0] p2_speed  = p2_fx[2] ? {1'b0, p2_base[3:1]} : p2_base;
+    wire [3:0] p2_speed  = p2_fx[2] ? PADDLE_SPEED / 2 : PADDLE_SPEED;
 
     paddle_ctrl u_p1 (
         .clk(clk), .rst(rst), .tick(tick), .enable(live),
@@ -86,7 +72,7 @@ module pong_game (
 
     paddle_ctrl u_p2 (
         .clk(clk), .rst(rst), .tick(tick), .enable(live),
-        .up(sw_1p ? cpu_up : key[1]), .down(sw_1p ? cpu_down : key[0]),
+        .up(key[1]), .down(key[0]),
         .size(p2_size), .speed(p2_speed),
         .y(p2_y), .height(p2_h)
     );
@@ -444,84 +430,6 @@ module paddle_ctrl (
     always @(posedge clk) begin
         if (rst)       y <= (COURT_TOP + COURT_BOT) / 2 - PADDLE_H_NORMAL / 2;
         else if (tick) y <= ny;
-    end
-endmodule
-
-// ======================================================================
-// ====== cpu_ai ======
-// ======================================================================
-
-// Computer opponent for the right paddle in 1-player mode.
-// It is beatable on purpose:
-//  * it only re-decides every few frames (reaction delay),
-//  * its paddle speed is capped,
-//  * every time the ball heads toward it, it picks a random aim error.
-//    A small error just changes the return angle; a big one makes it miss.
-//   difficulty | re-decide every | speed      | aim error up to
-//      00      |   10 frames     | 3 px/frame | +-63 px
-//      01      |    6 frames     | 4 px/frame | +-47 px
-//      10      |    3 frames     | 5 px/frame | +-39 px
-//      11      |    1 frame      | 6 px/frame | +-31 px
-module cpu_ai (
-    input  wire        clk,
-    input  wire        rst,
-    input  wire        tick,
-    input  wire [1:0]  difficulty,
-    input  wire        tracking,    // ball in play and heading toward the CPU
-    input  wire [15:0] rnd,
-    input  wire [9:0]  ball_y,
-    input  wire [9:0]  paddle_y,
-    input  wire [6:0]  paddle_h,
-    output reg         up,
-    output reg         down,
-    output wire [3:0]  speed
-);
-`include "pong_params.vh"
-
-    localparam DEAD_ZONE = 6;   // don't jitter when already lined up
-
-    reg  [3:0] wait_cnt;
-    reg        tracking_d;
-    reg  signed [7:0] aim;       // added to the ball position it chases
-
-    wire [3:0] delay = (difficulty == 2'd0) ? 4'd9 :
-                       (difficulty == 2'd1) ? 4'd5 :
-                       (difficulty == 2'd2) ? 4'd2 : 4'd0;
-
-    assign speed = 4'd3 + {2'b00, difficulty};
-
-    // random error magnitude, range set by difficulty
-    wire [5:0] err_mag = (difficulty == 2'd0) ? rnd[5:0] :
-                         (difficulty == 2'd1) ? (rnd[4:0] + rnd[3:0]) :
-                         (difficulty == 2'd2) ? (rnd[4:0] + rnd[2:0]) :
-                                                {1'b0, rnd[4:0]};
-    wire signed [7:0] new_aim = rnd[15] ? -$signed({2'b00, err_mag})
-                                        :  $signed({2'b00, err_mag});
-
-    // Follow the ball (plus aim error) when it is coming; else go to the middle.
-    wire signed [11:0] chase  = $signed({2'b00, ball_y}) + BALL_SIZE / 2 + aim;
-    wire signed [11:0] target = tracking ? chase : (COURT_TOP + COURT_BOT) / 2;
-    wire signed [11:0] center = $signed({2'b00, paddle_y}) + $signed({5'd0, paddle_h[6:1]});
-
-    always @(posedge clk) begin
-        if (rst) begin
-            up         <= 1'b0;
-            down       <= 1'b0;
-            wait_cnt   <= 4'd0;
-            tracking_d <= 1'b0;
-            aim        <= 8'sd0;
-        end else if (tick) begin
-            tracking_d <= tracking;
-            if (tracking && !tracking_d) aim <= new_aim;   // new approach
-
-            if (wait_cnt == 4'd0) begin
-                wait_cnt <= delay;
-                up       <= (target + DEAD_ZONE < center);
-                down     <= (target > center + DEAD_ZONE);
-            end else begin
-                wait_cnt <= wait_cnt - 4'd1;
-            end
-        end
     end
 endmodule
 

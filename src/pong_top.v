@@ -9,11 +9,9 @@
 //
 // Controls
 //   KEY3 / KEY2 : P1 (left, blue) up / down
-//   KEY1 / KEY0 : P2 (right, orange) up / down   (ignored in 1P mode)
+//   KEY1 / KEY0 : P2 (right, orange) up / down
 //   SW0         : run (up) / pause (down); flipping it up also starts a match
-//   SW1         : 1 = 1 player vs CPU, 0 = 2 players
 //   SW2         : power-ups on
-//   SW4..SW3    : CPU difficulty (00 easy .. 11 hard)
 //   SW9         : reset
 // Outputs
 //   VGA         : 640x480 @ 60 Hz
@@ -78,7 +76,7 @@ module pong_top (
 
     pong_game u_game (
         .clk(clk25), .rst(rst), .tick(tick), .key(key_s),
-        .sw_run(sw_s[0]), .sw_1p(sw_s[1]), .sw_pu(sw_s[2]), .sw_diff(sw_s[4:3]),
+        .sw_run(sw_s[0]), .sw_pu(sw_s[2]),
         .state(state), .score1(score1), .score2(score2), .winner(winner),
         .ball_x(ball_x), .ball_y(ball_y), .ball_fast(ball_fast),
         .p1_y(p1_y), .p1_h(p1_h), .p2_y(p2_y), .p2_h(p2_h),
@@ -90,7 +88,7 @@ module pong_top (
     wire text_on, score_on;
 
     text_overlay u_text (
-        .x(px), .y(py), .state(state), .run(sw_s[0]), .mode_1p(sw_s[1]),
+        .x(px), .y(py), .state(state), .run(sw_s[0]),
         .winner(winner), .score1(score1), .score2(score2),
         .text_on(text_on), .score_on(score_on)
     );

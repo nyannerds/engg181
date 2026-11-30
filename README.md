@@ -4,7 +4,7 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 
 - **Paddle spin:** where the ball hits the paddle sets the return angle.
 - **Rally speed-up:** the ball gets faster the longer a rally lasts.
-- **1-player vs CPU mode** with 4 difficulty levels.
+- **2-player** head-to-head.
 - **Power-ups:** Big Paddle, Shrink Opponent, Fast Ball and Slow Opponent.
 - **Match flow:** title screen, serve, first to 7 wins, winner screen.
 - **Scores** on screen and on the seven-segment displays.
@@ -14,11 +14,9 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 | Input | Function |
 |---|---|
 | KEY3 / KEY2 | P1 (left, blue) up / down |
-| KEY1 / KEY0 | P2 (right, orange) up / down. Ignored in 1P mode |
+| KEY1 / KEY0 | P2 (right, orange) up / down |
 | SW0 | Run (up) / pause (down). Flipping it up on the title screen starts a match |
-| SW1 | 1 = 1 player vs CPU, 0 = 2 players |
 | SW2 | Power-ups on |
-| SW4–SW3 | CPU difficulty: 00 easy, 01 medium, 10 hard, 11 expert |
 | SW9 | Reset |
 
 | Output | Meaning |
@@ -54,7 +52,7 @@ vsim -c tb_pong_game -do "run -all; quit -f"
 ```
 
 - `tb_vga_sync` checks the VGA timing.
-- `tb_pong_game` plays two full matches, with a bot on P1 against the CPU. It checks pausing, that the ball and paddles stay inside the court, power-up spawning and collection, scoring and the winner.
+- `tb_pong_game` plays two full matches, with a bot on each paddle. It checks pausing, that the ball and paddles stay inside the court, power-up spawning and collection, scoring and the winner.
 
 ## Source layout (`src/`)
 
@@ -69,7 +67,6 @@ Each file holds several modules, grouped by layer.
 | | `game_fsm` | Title, serve, play, point and game-over states; scores |
 | | `ball_ctrl` | Ball motion, wall and paddle collisions, spin, speed-up |
 | | `paddle_ctrl` | Paddle motion, height and speed |
-| | `cpu_ai` | CPU opponent: reaction delay, speed cap, random aim error |
 | | `powerup_ctrl` | Power-up spawning, collection and effect timers |
 | | `lfsr16` | Pseudo-random source |
 | `pong_video.v` | `renderer` | Pixel colour priority mux |

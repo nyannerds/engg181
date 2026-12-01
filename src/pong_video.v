@@ -203,7 +203,7 @@ module text_overlay (
         input [1:0] id;
         case (id)
             2'd1:    hint_str = "SW0 UP RUN DOWN PAUSE";
-            2'd2:    hint_str = "SW2 UP POWER UPS ON";
+            2'd2:    hint_str = "SW1 UP POWER UPS ON";
             2'd3:    hint_str = "SW9 UP RESET";
             default: hint_str = 192'd0;
         endcase

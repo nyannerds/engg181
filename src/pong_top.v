@@ -11,7 +11,7 @@
 //   PB3 / PB2   : P1 (left, blue) up / down
 //   PB1 / PB0   : P2 (right, orange) up / down
 //   SW0         : run (up) / pause (down); flipping it up also starts a match
-//   SW2         : power-ups on
+//   SW1         : power-ups on
 //   SW9         : reset
 // Outputs
 //   VGA         : 640x480 @ 60 Hz
@@ -78,7 +78,7 @@ module pong_top (
 
     pong_game u_game (
         .clk(clk25), .rst(rst), .tick(tick), .key(key_s),
-        .sw_run(sw_s[0]), .sw_pu(sw_s[2]),
+        .sw_run(sw_s[0]), .sw_pu(sw_s[1]),
         .state(state), .score1(score1), .score2(score2), .winner(winner),
         .ball_x(ball_x), .ball_y(ball_y), .ball_fast(ball_fast),
         .p1_y(p1_y), .p1_h(p1_h), .p2_y(p2_y), .p2_h(p2_h),

@@ -16,7 +16,7 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 | PB3 / PB2 | P1 (left, blue) up / down |
 | PB1 / PB0 | P2 (right, orange) up / down |
 | SW0 | Run (up) / pause (down). Flipping it up on the title screen starts a match |
-| SW2 | Power-ups on |
+| SW1 | Power-ups on |
 | SW9 | Reset |
 
 | Output | Meaning |

@@ -15,7 +15,7 @@ module pong_game (
     input  wire [3:0]         key,       // 1 = pressed. [3] P1 up, [2] P1 down,
                                          //              [1] P2 up, [0] P2 down
     input  wire               sw_run,    // SW0: run / pause
-    input  wire               sw_pu,     // SW2: power-ups on
+    input  wire               sw_pu,     // SW1: power-ups on
     output wire [2:0]         state,
     output wire [3:0]         score1,
     output wire [3:0]         score2,
@@ -475,7 +475,7 @@ module powerup_ctrl (
     input  wire               clk,
     input  wire               rst,
     input  wire               tick,
-    input  wire               enable,      // SW2: power-ups on/off
+    input  wire               enable,      // SW1: power-ups on/off
     input  wire               active,      // ball in play and not paused
     input  wire               clear,       // pulse: new point, wipe the effects
     input  wire               clear_box,   // pulse: new match, also remove the boxes

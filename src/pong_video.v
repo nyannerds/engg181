@@ -1,14 +1,5 @@
-// pong_video.v - per-pixel drawing.
-// Modules: renderer (colour priority mux), text_overlay, char_rom
+// pong_video.v
 
-// ======================================================================
-// ====== renderer ======
-// ======================================================================
-
-// Decides the colour of the current pixel from object positions.
-// No framebuffer: everything is computed on the fly while the beam scans.
-// Priority (top to bottom): text, scores, effect icons, ball, power-up box,
-// paddles, centre line, walls, background.
 module renderer (
     input  wire [9:0]         x,
     input  wire [9:0]         y,
@@ -32,7 +23,7 @@ module renderer (
 );
 `include "pong_params.vh"
 
-    // ---- colours --------------------------------------------------------
+    // colours
     localparam C_BG      = 12'h002;
     localparam C_WALL    = 12'hAAA;
     localparam C_CENTER  = 12'h556;
@@ -48,7 +39,7 @@ module renderer (
     localparam C_FASTPU  = 12'hFF0;
     localparam C_SLOW    = 12'h28F;
 
-    // ---- court ----------------------------------------------------------
+    // court
     wire wall = ((y >= COURT_TOP - WALL_T) && (y < COURT_TOP)) ||
                 ((y >= COURT_BOT) && (y < COURT_BOT + WALL_T));
 
@@ -56,18 +47,18 @@ module renderer (
     wire center = (x >= 318) && (x < 322) &&
                   (y >= COURT_TOP) && (y < COURT_BOT) && !cy[3];
 
-    // ---- paddles --------------------------------------------------------
+    // paddles
     wire pad1 = (x >= P1_X) && (x < P1_X + PADDLE_W) &&
                 (y >= p1_y) && (y < p1_y + p1_h);
     wire pad2 = (x >= P2_X) && (x < P2_X + PADDLE_W) &&
                 (y >= p2_y) && (y < p2_y + p2_h);
 
-    // ---- ball -----------------------------------------------------------
+    // ball
     wire signed [10:0] xs = $signed({1'b0, x});
     wire ball = show_ball && (xs >= ball_x) && (xs < ball_x + BALL_SIZE) &&
                 (y >= ball_y) && (y < ball_y + BALL_SIZE);
 
-    // ---- power-up boxes (square ring with a dot in the middle) ---------
+    // power-up boxes (square ring with a dot in the middle)
     localparam BOX_RING = 8;                    // ring thickness
     localparam BOX_MID  = BOX_SIZE / 2;         // dot is 8x8 around the centre
     reg        box;
@@ -98,7 +89,7 @@ module renderer (
         end
     end
 
-    // ---- active-effect icons in the top bar -----------------------------
+    // active-effect icons in the top bar
     // slot 0 = big (green), 1 = shrink (red), 2 = slow (blue)
     wire icon_row = (y >= 12) && (y < 24);
     wire [2:0] p1_slot, p2_slot;
@@ -110,7 +101,7 @@ module renderer (
     assign p2_slot[2] = icon_row && (x >= 588) && (x < 600);
     wire [2:0] slot   = (p1_slot & p1_fx) | (p2_slot & p2_fx);
 
-    // ---- priority mux ---------------------------------------------------
+    // priority mux
     always @* begin
         if (text_on)        rgb = C_TEXT;
         else if (score_on)  rgb = C_TEXT;
@@ -127,9 +118,7 @@ module renderer (
     end
 endmodule
 
-// ======================================================================
 // ====== text_overlay ======
-// ======================================================================
 
 // Draws the scores (top bar) and the centred messages (title, paused,
 // winner). Characters are 8x8 font cells scaled x4 -> 32x32 pixels.
@@ -146,7 +135,7 @@ module text_overlay (
 );
 `include "pong_params.vh"
 
-    // ---- messages -------------------------------------------------------
+    // messages
     localparam M_NONE = 4'd0,  M_PONG = 4'd1,  M_PRESS = 4'd2, M_SW0  = 4'd3,
                M_2P   = 4'd4,  M_P1W  = 4'd5,  M_P2W   = 4'd6, M_PAUSE = 4'd7;
 
@@ -200,7 +189,7 @@ module text_overlay (
         endcase
     end
 
-    // ---- switch hints (title screen only) --------------------------------
+    // switch hints (title screen only)
     // Smaller text: the 8x8 font scaled x2 -> 16x16 cells, up to 40 per line.
     function [191:0] hint_str;   // right-aligned, like msg_str
         input [1:0] id;
@@ -263,7 +252,7 @@ module text_overlay (
     wire [3:0]  cpos   = len - 4'd1 - idx;          // index from the right
     wire [7:0]  msg_ch = str[{cpos, 3'b000} +: 8];
 
-    // ---- scores ---------------------------------------------------------
+    // scores
     // P1 at x 224..287, P2 at x 352..415, y 4..35 (two characters each)
     wire in_sband = (y >= 4) && (y < 36);
     wire in_s1    = in_sband && (x >= 224) && (x < 288);
@@ -276,7 +265,7 @@ module text_overlay (
     wire [7:0] score_ch = sx[5] ? (8'h30 + {4'd0, sc_ones})   // "0" + ones
                                 : (sc_tens ? "1" : " ");
 
-    // ---- one shared font ROM -------------------------------------------
+    // one shared font ROM
     wire       use_score = in_s1 || in_s2;
     wire [7:0] ch  = use_score ? score_ch : in_hint ? hint_ch : msg_ch;
     wire [2:0] row = use_score ? sy[4:2]  : in_hint ? hly[3:1] : ly[4:2];
@@ -290,9 +279,7 @@ module text_overlay (
     assign score_on = use_score && pix;
 endmodule
 
-// ======================================================================
 // ====== char_rom ======
-// ======================================================================
 
 // 5x7 font in an 8x8 cell, only the characters the game needs.
 // Input is the ASCII code; output row bit 7 is the leftmost pixel.

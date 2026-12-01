@@ -1,24 +1,19 @@
-// pong_top.v - board I/O layer for the Altera DE1.
-// Modules: pong_top (top level), vga_sync, seg7_decoder
+// pong_top.v
 
-// ======================================================================
-// ====== pong_top ======
-// ======================================================================
-
-// Top level for the Altera DE1 (Cyclone II EP2C20F484C7).
-//
 // Controls
 //   PB3 / PB2   : P1 (left, blue) up / down
 //   PB1 / PB0   : P2 (right, orange) up / down
 //   SW0         : run (up) / pause (down); flipping it up also starts a match
 //   SW1         : power-ups on
 //   SW9         : reset
+
 // Outputs
 //   VGA         : 640x480 @ 60 Hz
 //   HEX3..HEX2  : P1 score, HEX1..HEX0 : P2 score
 //   LEDR[2:0]   : P1 effects {slow, shrink, big}, LEDR[9] : fast ball
 //   LEDG[2:0]   : P2 effects {slow, shrink, big}
 //   LEDG[6:4]   : game state (debug), LEDG[7] : SW0 run
+
 module pong_top (
     input  wire       CLOCK_50,
     input  wire [3:0] PB,           // active low
@@ -37,11 +32,11 @@ module pong_top (
 );
 `include "pong_params.vh"
 
-    // ---- 25 MHz pixel clock (everything runs on it) ----------------------
+    // 25 MHz pixel clock
     reg clk25 = 1'b0;
     always @(posedge CLOCK_50) clk25 <= ~clk25;
 
-    // ---- power-on reset + input synchronisers ----------------------------
+    // power-on reset + input synchronisers
     reg [3:0] por_cnt = 4'd0;
     always @(posedge clk25)
         if (por_cnt != 4'hF) por_cnt <= por_cnt + 4'd1;
@@ -55,7 +50,7 @@ module pong_top (
 
     wire rst = (por_cnt != 4'hF) || sw_s[9];
 
-    // ---- VGA timing --------------------------------------------------------
+    // VGA timing 
     wire [9:0] px, py;
     wire       hs, vs, video_on, tick;
 
@@ -86,7 +81,7 @@ module pong_top (
         .p1_fx(p1_fx), .p2_fx(p2_fx)
     );
 
-    // ---- drawing -----------------------------------------------------------
+    // drawing
     wire text_on, score_on;
 
     text_overlay u_text (
@@ -114,7 +109,7 @@ module pong_top (
         {VGA_R, VGA_G, VGA_B} <= video_on ? rgb : 12'h000;
     end
 
-    // ---- seven-segment scores ---------------------------------------------
+    // seven-segment scores 
     wire       s1_tens = (score1 >= 4'd10);
     wire       s2_tens = (score2 >= 4'd10);
     wire [3:0] s1_ones = s1_tens ? score1 - 4'd10 : score1;
@@ -130,13 +125,9 @@ module pong_top (
     assign LEDG = {sw_s[0], state, 1'b0, p2_fx};
 endmodule
 
-// ======================================================================
 // ====== vga_sync ======
-// ======================================================================
 
 // 640x480 @ 60 Hz timing generator. Runs on the 25 MHz pixel clock.
-// hsync/vsync/video_on are combinational from the counters; the top level
-// registers them together with the pixel colour so everything lines up.
 module vga_sync (
     input  wire       clk,          // 25 MHz pixel clock
     output reg  [9:0] x = 10'd0,    // current pixel column (0..799)
@@ -165,12 +156,8 @@ module vga_sync (
     assign frame_tick = (x == 10'd0) && (y == V_VIS);
 endmodule
 
-// ======================================================================
 // ====== seg7_decoder ======
-// ======================================================================
 
-// Digit -> DE1 seven-segment display (segments are ACTIVE LOW).
-// seg[6:0] = {g, f, e, d, c, b, a}. `blank` turns the digit off.
 module seg7_decoder (
     input  wire [3:0] val,
     input  wire       blank,

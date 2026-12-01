@@ -1,13 +1,5 @@
-// pong_game.v - all game logic (no video), updated once per frame.
-// Modules: pong_game (wiring), game_fsm, ball_ctrl, paddle_ctrl,
-//          powerup_ctrl, lfsr16
+// pong_game.v
 
-// ======================================================================
-// ====== pong_game ======
-// ======================================================================
-
-// All game logic (no video). Updated once per frame on `tick`.
-// Kept separate from pong_top so it can be simulated with a fast tick.
 module pong_game (
     input  wire               clk,
     input  wire               rst,
@@ -54,13 +46,13 @@ module pong_game (
     wire live     = in_match && sw_run;             // paddles may move
     wire playing  = (state == S_PLAY) && sw_run;    // ball / power-ups advance
 
-    // ---- paddle size from effects: big beats normal, shrink beats normal --
+    // paddle size from effects: big beats normal, shrink beats normal
     wire [1:0] p1_size = (p1_fx[0] && !p1_fx[1]) ? 2'd2 :
                          (p1_fx[1] && !p1_fx[0]) ? 2'd0 : 2'd1;
     wire [1:0] p2_size = (p2_fx[0] && !p2_fx[1]) ? 2'd2 :
                          (p2_fx[1] && !p2_fx[0]) ? 2'd0 : 2'd1;
 
-    // ---- paddles --------------------------------------------------------
+    // paddles
     wire [3:0] p1_speed  = p1_fx[2] ? PADDLE_SPEED / 2 : PADDLE_SPEED;
     wire [3:0] p2_speed  = p2_fx[2] ? PADDLE_SPEED / 2 : PADDLE_SPEED;
 
@@ -77,7 +69,7 @@ module pong_game (
         .y(p2_y), .height(p2_h)
     );
 
-    // ---- ball -----------------------------------------------------------
+    // ball
     ball_ctrl u_ball (
         .clk(clk), .rst(rst), .tick(tick),
         .serve(ball_serve), .launch(ball_launch), .launch_dir(launch_dir),
@@ -88,7 +80,7 @@ module pong_game (
         .hit_p1(hit_p1), .hit_p2(hit_p2)
     );
 
-    // ---- power-ups ------------------------------------------------------
+    // power-ups
     powerup_ctrl u_pu (
         .clk(clk), .rst(rst), .tick(tick), .enable(sw_pu), .active(playing),
         .clear(clear_fx), .clear_box(clear_box), .rnd(rnd),
@@ -99,9 +91,7 @@ module pong_game (
     );
 endmodule
 
-// ======================================================================
 // ====== game_fsm ======
-// ======================================================================
 
 // Match flow:  TITLE -> SERVE -> PLAY -> POINT -> (READY -> SERVE ... | OVER) -> TITLE
 //   TITLE : start with any KEY (while SW0 is up) or by flipping SW0 up
@@ -111,6 +101,7 @@ endmodule
 //   READY : ball parked at centre until any KEY is pressed (SW0 up), then SERVE
 //   OVER  : winner shown; any KEY (after a short lockout) returns to TITLE
 // SW0 low pauses SERVE / PLAY / POINT / READY (all timers freeze, keys ignored).
+
 module game_fsm (
     input  wire       clk,
     input  wire       rst,
@@ -231,9 +222,7 @@ module game_fsm (
     end
 endmodule
 
-// ======================================================================
 // ====== ball_ctrl ======
-// ======================================================================
 
 // Ball position, velocity, wall bounces, paddle hits and scoring detection.
 //
@@ -244,6 +233,7 @@ endmodule
 // * Fast Ball power-up: doubles horizontal speed until the next paddle hit.
 // * Swept collision: a hit is detected when the ball CROSSES the paddle face
 //   during a frame, so a fast ball cannot tunnel through the 8-px paddle.
+
 module ball_ctrl (
     input  wire               clk,
     input  wire               rst,
@@ -281,7 +271,7 @@ module ball_ctrl (
     reg        [1:0] hits;
     reg        [2:0] serve_cnt;
 
-    // ---- next position --------------------------------------------------
+    // next position
     wire [4:0] hspd_raw = fast ? {speed, 1'b0} : {1'b0, speed};
     wire [4:0] hspd     = (hspd_raw > BALL_FAST_CAP) ? BALL_FAST_CAP : hspd_raw;
 
@@ -295,7 +285,7 @@ module ball_ctrl (
     wire signed [10:0] ny = wall_top ? COURT_TOP :
                             wall_bot ? COURT_BOT - BALL_SIZE : ny_raw;
 
-    // ---- paddle overlap / crossing --------------------------------------
+    // paddle overlap / crossing
     wire signed [10:0] p1_top = $signed({1'b0, p1_y});
     wire signed [10:0] p2_top = $signed({1'b0, p2_y});
     wire signed [10:0] p1_bot = p1_top + $signed({4'd0, p1_h});
@@ -342,7 +332,7 @@ module ball_ctrl (
         end
     endfunction
 
-    // ---- state update ---------------------------------------------------
+    // state update
     always @(posedge clk) begin
         out_left  <= 1'b0;
         out_right <= 1'b0;
@@ -426,9 +416,7 @@ module ball_ctrl (
     end
 endmodule
 
-// ======================================================================
 // ====== paddle_ctrl ======
-// ======================================================================
 
 // One paddle: moves up/down by `speed` px per frame, height set by `size`,
 // always kept inside the court (including when it grows at the bottom wall).
@@ -468,9 +456,7 @@ module paddle_ctrl (
     end
 endmodule
 
-// ======================================================================
 // ====== powerup_ctrl ======
-// ======================================================================
 
 // Spawns power-up boxes at random spots (a new one every 8-12 s, up to
 // MAX_BOXES on the court at once), detects when the ball passes through a
@@ -487,6 +473,7 @@ endmodule
 //
 // Box slot i: box_on[i], box_x[10*i +: 10], box_y[10*i +: 10], box_type[2*i +: 2].
 // The port widths are fixed for MAX_BOXES = 5.
+
 module powerup_ctrl (
     input  wire               clk,
     input  wire               rst,
@@ -521,7 +508,7 @@ module powerup_ctrl (
     assign p1_fx = {p1_slow, p1_shr, p1_big};
     assign p2_fx = {p2_slow, p2_shr, p2_big};
 
-    // ---- which boxes the ball is touching ---------------------------------
+    // which boxes the ball is touching
     wire [9:0] bx = ball_x[9:0];
     reg  [4:0] hit;
     always @* begin
@@ -532,7 +519,7 @@ module powerup_ctrl (
     end
     wire hit_box = |hit;
 
-    // ---- candidate spot for the next box ------------------------------------
+    // candidate spot for the next box
     wire [9:0] cand_x     = 10'd192 + rnd[7:0];                 // 192..447
     wire [9:0] cand_y     = 10'd80 + rnd[15:8] + rnd[13:8];     // 80..398
     // random type, but never the same as the box spawned just before
@@ -620,9 +607,7 @@ module powerup_ctrl (
     end
 endmodule
 
-// ======================================================================
 // ====== lfsr16 ======
-// ======================================================================
 
 // Free-running 16-bit maximal-length LFSR (x^16 + x^14 + x^13 + x^11 + 1).
 // It advances every clock, so the value sampled at a game event depends on

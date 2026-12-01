@@ -37,7 +37,7 @@ module pong_game (
 `include "pong_params.vh"
 
     wire [15:0] rnd;
-    wire out_left, out_right, ball_serve, ball_launch, launch_dir, clear_fx;
+    wire out_left, out_right, ball_serve, ball_launch, launch_dir, clear_fx, clear_box;
     wire ball_dir, last_hitter, fast_pulse;
 
     lfsr16 u_lfsr (.clk(clk), .rst(rst), .q(rnd));
@@ -47,7 +47,7 @@ module pong_game (
         .out_left(out_left), .out_right(out_right),
         .state(state), .score1(score1), .score2(score2), .winner(winner),
         .ball_serve(ball_serve), .ball_launch(ball_launch),
-        .launch_dir(launch_dir), .clear_fx(clear_fx)
+        .launch_dir(launch_dir), .clear_fx(clear_fx), .clear_box(clear_box)
     );
 
     wire in_match = (state == S_SERVE) || (state == S_PLAY) || (state == S_POINT);
@@ -81,7 +81,7 @@ module pong_game (
     ball_ctrl u_ball (
         .clk(clk), .rst(rst), .tick(tick),
         .serve(ball_serve), .launch(ball_launch), .launch_dir(launch_dir),
-        .run(playing), .fast_pulse(fast_pulse),
+        .run(playing), .fast_pulse(fast_pulse), .rnd(rnd[12:11]),
         .p1_y(p1_y), .p1_h(p1_h), .p2_y(p2_y), .p2_h(p2_h),
         .x(ball_x), .y(ball_y), .dir(ball_dir), .last_hitter(last_hitter),
         .fast(ball_fast), .out_left(out_left), .out_right(out_right)
@@ -90,7 +90,7 @@ module pong_game (
     // ---- power-ups ------------------------------------------------------
     powerup_ctrl u_pu (
         .clk(clk), .rst(rst), .tick(tick), .enable(sw_pu), .active(playing),
-        .clear(clear_fx), .rnd(rnd),
+        .clear(clear_fx), .clear_box(clear_box), .rnd(rnd),
         .ball_x(ball_x), .ball_y(ball_y), .last_hitter(last_hitter),
         .box_on(box_on), .box_x(box_x), .box_y(box_y), .box_type(box_type),
         .p1_fx(p1_fx), .p2_fx(p2_fx), .fast_pulse(fast_pulse)
@@ -123,7 +123,8 @@ module game_fsm (
     output reg        ball_serve,   // pulse
     output reg        ball_launch,  // pulse
     output reg        launch_dir,   // 0 = toward P1, 1 = toward P2
-    output reg        clear_fx      // pulse: reset power-ups
+    output reg        clear_fx,     // pulse: reset power-up effects (every serve)
+    output reg        clear_box     // pulse: remove the power-up box (new match)
 );
 `include "pong_params.vh"
 
@@ -138,6 +139,7 @@ module game_fsm (
         ball_serve  <= 1'b0;
         ball_launch <= 1'b0;
         clear_fx    <= 1'b0;
+        clear_box   <= 1'b0;
 
         if (rst) begin
             state      <= S_TITLE;
@@ -151,6 +153,7 @@ module game_fsm (
             first_dir  <= 1'b0;
             ball_serve <= 1'b1;
             clear_fx   <= 1'b1;
+            clear_box  <= 1'b1;
         end else begin
             if (tick) begin
                 key_prev <= any_key;
@@ -166,6 +169,7 @@ module game_fsm (
                         first_dir  <= ~first_dir;
                         ball_serve <= 1'b1;
                         clear_fx   <= 1'b1;
+                        clear_box  <= 1'b1;
                         timer      <= SERVE_DELAY;
                         state      <= S_SERVE;
                     end
@@ -241,6 +245,7 @@ module ball_ctrl (
     input  wire               launch_dir,  // 0 = toward P1 (left), 1 = toward P2
     input  wire               run,         // advance only when 1 (PLAY, not paused)
     input  wire               fast_pulse,  // from power-up controller
+    input  wire [1:0]         rnd,         // random bits for the return-angle jitter
     input  wire [9:0]         p1_y,
     input  wire [6:0]         p1_h,
     input  wire [9:0]         p2_y,
@@ -311,6 +316,22 @@ module ball_ctrl (
         end
     endfunction
 
+    // Slight random change to the return angle: -1, 0, 0 or +1 px/frame of
+    // vertical speed on top of the spin, kept within +-MAX_DY.
+    function signed [3:0] jitter;
+        input signed [3:0] d;
+        input        [1:0] r;
+        reg   signed [4:0] s;
+        begin
+            s = d;
+            if (r == 2'b00)      s = s - 5'sd1;
+            else if (r == 2'b11) s = s + 5'sd1;
+            if (s > MAX_DY)       jitter = MAX_DY;
+            else if (s < -MAX_DY) jitter = -MAX_DY;
+            else                  jitter = s[3:0];
+        end
+    endfunction
+
     // ---- state update ---------------------------------------------------
     always @(posedge clk) begin
         out_left  <= 1'b0;
@@ -358,7 +379,7 @@ module ball_ctrl (
                 if (cross_p1 && p1_overlap) begin
                     x           <= P1_FACE;
                     dir         <= 1'b1;
-                    dy          <= spin(rel1, p1_h);
+                    dy          <= jitter(spin(rel1, p1_h), rnd);
                     last_hitter <= 1'b0;
                     fast        <= 1'b0;
                     if (hits == HITS_PER_SPEEDUP - 1) begin
@@ -368,7 +389,7 @@ module ball_ctrl (
                 end else if (cross_p2 && p2_overlap) begin
                     x           <= P2_FACE - BALL_SIZE;
                     dir         <= 1'b0;
-                    dy          <= spin(rel2, p2_h);
+                    dy          <= jitter(spin(rel2, p2_h), rnd);
                     last_hitter <= 1'b1;
                     fast        <= 1'b0;
                     if (hits == HITS_PER_SPEEDUP - 1) begin
@@ -438,7 +459,8 @@ endmodule
 // ======================================================================
 
 // Spawns a power-up box at a random spot, detects when the ball passes
-// through it, and runs the effect timers for both players.
+// through it, and runs the effect timers for both players. The box stays
+// until it is used (it survives points); the next one spawns 8-12 s later.
 // The player who LAST HIT the ball gets the power-up.
 //
 //   type      colour  effect                                   duration
@@ -452,7 +474,8 @@ module powerup_ctrl (
     input  wire               tick,
     input  wire               enable,      // SW2: power-ups on/off
     input  wire               active,      // ball in play and not paused
-    input  wire               clear,       // pulse: new point, wipe everything
+    input  wire               clear,       // pulse: new point, wipe the effects
+    input  wire               clear_box,   // pulse: new match, also remove the box
     input  wire [15:0]        rnd,
     input  wire signed [10:0] ball_x,
     input  wire [9:0]         ball_y,
@@ -469,7 +492,7 @@ module powerup_ctrl (
 
     reg [8:0] p1_big_t, p1_shr_t, p1_slow_t;
     reg [8:0] p2_big_t, p2_shr_t, p2_slow_t;
-    reg [9:0] spawn_t, life_t;
+    reg [9:0] spawn_t;
 
     assign p1_fx = {|p1_slow_t, |p1_shr_t, |p1_big_t};
     assign p2_fx = {|p2_slow_t, |p2_shr_t, |p2_big_t};
@@ -484,12 +507,15 @@ module powerup_ctrl (
     always @(posedge clk) begin
         fast_pulse <= 1'b0;
 
-        if (rst || clear || !enable) begin
+        if (rst || clear_box || !enable) begin
             p1_big_t <= 9'd0; p1_shr_t <= 9'd0; p1_slow_t <= 9'd0;
             p2_big_t <= 9'd0; p2_shr_t <= 9'd0; p2_slow_t <= 9'd0;
             box_on   <= 1'b0;
             spawn_t  <= FIRST_SPAWN_FRAMES;
-            life_t   <= 10'd0;
+        end else if (clear) begin
+            // new point: effects end, but a box nobody has used stays put
+            p1_big_t <= 9'd0; p1_shr_t <= 9'd0; p1_slow_t <= 9'd0;
+            p2_big_t <= 9'd0; p2_shr_t <= 9'd0; p2_slow_t <= 9'd0;
         end else if (tick && active) begin
             // effect timers count down
             if (p1_big_t  != 0) p1_big_t  <= p1_big_t  - 9'd1;
@@ -516,15 +542,9 @@ module powerup_ctrl (
                             if (!last_hitter) p2_slow_t <= EFFECT_FRAMES;
                             else              p1_slow_t <= EFFECT_FRAMES;
                     endcase
-                end else if (life_t == 0) begin
-                    box_on  <= 1'b0;          // nobody took it in time
-                    spawn_t <= next_spawn;
-                end else begin
-                    life_t <= life_t - 10'd1;
                 end
             end else if (spawn_t == 0) begin
                 box_on   <= 1'b1;
-                life_t   <= BOX_LIFE_FRAMES;
                 box_x    <= 10'd192 + rnd[7:0];                // 192..447
                 box_y    <= 10'd80 + rnd[15:8] + rnd[13:8];    // 80..398
                 box_type <= rnd[9:8] ^ rnd[1:0];

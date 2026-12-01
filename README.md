@@ -2,7 +2,7 @@
 
 This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-2001 and shown on a monitor over VGA at 640x480, 60 Hz. On top of classic Pong it adds:
 
-- **Paddle spin:** where the ball hits the paddle sets the return angle.
+- **Paddle spin:** where the ball hits the paddle sets the return angle, with a small random wobble on every return.
 - **Rally speed-up:** the ball gets faster the longer a rally lasts.
 - **2-player** head-to-head.
 - **Power-ups:** Big Paddle, Shrink Opponent, Fast Ball and Slow Opponent.
@@ -28,7 +28,7 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 
 ## Power-ups
 
-A box appears in the middle of the court every 8–12 s while the ball is in play. When the ball passes through the box, the player who hit the ball last gets the power-up.
+A box appears in the court 5 s into a match, and the next one 8–12 s after the previous box is used. The box stays until the ball passes through it (it does not time out and survives points), and then the player who hit the ball last gets the power-up.
 
 | Box colour | Effect |
 |---|---|

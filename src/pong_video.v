@@ -73,8 +73,12 @@ module renderer (
                   (y >= box_y) && (y < box_y + BOX_SIZE);
     wire [9:0] bxr = x - box_x;
     wire [9:0] byr = y - box_y;
-    wire box_hole = (bxr >= 4) && (bxr < 12) && (byr >= 4) && (byr < 12) &&
-                    !((bxr >= 6) && (bxr < 10) && (byr >= 6) && (byr < 10));
+    localparam BOX_RING = 8;                    // ring thickness
+    localparam BOX_MID  = BOX_SIZE / 2;         // dot is 8x8 around the centre
+    wire box_hole = (bxr >= BOX_RING) && (bxr < BOX_SIZE - BOX_RING) &&
+                    (byr >= BOX_RING) && (byr < BOX_SIZE - BOX_RING) &&
+                    !((bxr >= BOX_MID - 4) && (bxr < BOX_MID + 4) &&
+                      (byr >= BOX_MID - 4) && (byr < BOX_MID + 4));
     wire box = in_box && !box_hole;
 
     reg [11:0] box_col;

@@ -27,11 +27,10 @@ localparam HITS_PER_SPEEDUP = 4;    // +1 speed every N paddle hits
 localparam MAX_DY           = 5;    // steepest vertical speed from spin
 
 // ---- Power-ups ------------------------------------------------------------
-localparam BOX_SIZE           = 16;
+localparam BOX_SIZE           = 40;   // big enough to be easy to hit
 localparam EFFECT_FRAMES      = 360;  // 6 s at 60 Hz
-localparam BOX_LIFE_FRAMES    = 480;  // box disappears after 8 s
-localparam SPAWN_BASE_FRAMES  = 480;  // next box in 8..12 s (+ random 0..255)
-localparam FIRST_SPAWN_FRAMES = 300;  // first box 5 s into a point
+localparam SPAWN_BASE_FRAMES  = 480;  // next box 8..12 s after one is used (+ random 0..255)
+localparam FIRST_SPAWN_FRAMES = 300;  // first box 5 s into a match
 localparam PU_BIG    = 2'd0;  // your paddle grows
 localparam PU_SHRINK = 2'd1;  // opponent paddle shrinks
 localparam PU_FAST   = 2'd2;  // ball speed x2 until next paddle hit

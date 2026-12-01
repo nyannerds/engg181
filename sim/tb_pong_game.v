@@ -22,11 +22,13 @@ module tb_pong_game;
 
     wire [2:0] state;
     wire [3:0] score1, score2;
-    wire winner, ball_fast, box_on;
+    wire winner, ball_fast;
+    wire [4:0] box_on;
     wire signed [10:0] ball_x;
-    wire [9:0] ball_y, p1_y, p2_y, box_x, box_y;
+    wire [9:0] ball_y, p1_y, p2_y;
+    wire [49:0] box_x, box_y;
     wire [6:0] p1_h, p2_h;
-    wire [1:0] box_type;
+    wire [9:0] box_type;
     wire [2:0] p1_fx, p2_fx;
 
     pong_game dut (
@@ -66,7 +68,9 @@ module tb_pong_game;
 
     // ---- monitors -------------------------------------------------------
     integer steep = 0, errors = 0, hits = 0, spawns = 0, collects = 0, fx_seen = 0, fast_seen = 0;
-    reg dir_d = 0, box_d = 0;
+    integer j, nb, max_boxes = 0;
+    reg dir_d = 0;
+    reg [4:0] box_d = 0;
     always @(posedge clk) if (!rst) begin
         dir_d <= dut.ball_dir;
         box_d <= box_on;
@@ -74,7 +78,12 @@ module tb_pong_game;
             hits = hits + 1;
             if (dut.u_ball.dy >= 3 || dut.u_ball.dy <= -3) steep = steep + 1;
         end
-        if (box_on && !box_d) spawns = spawns + 1;
+        nb = 0;
+        for (j = 0; j < 5; j = j + 1) begin
+            if (box_on[j] && !box_d[j]) spawns = spawns + 1;
+            if (box_on[j]) nb = nb + 1;
+        end
+        if (nb > max_boxes) max_boxes = nb;
         if (tick && dut.playing && dut.u_pu.hit_box) collects = collects + 1;
         if (p1_fx != 0 || p2_fx != 0) fx_seen = 1;
         if (ball_fast) fast_seen = 1;
@@ -148,8 +157,8 @@ module tb_pong_game;
             bot2_period = 4;    // second match: faster P2 bot
         end
 
-        $display("steep returns=%0d  paddle hits=%0d  box spawns=%0d  collected=%0d  effect seen=%0d  fast seen=%0d",
-                 steep, hits, spawns, collects, fx_seen, fast_seen);
+        $display("steep returns=%0d  paddle hits=%0d  box spawns=%0d  max boxes at once=%0d  collected=%0d  effect seen=%0d  fast seen=%0d",
+                 steep, hits, spawns, max_boxes, collects, fx_seen, fast_seen);
         if (hits < 10)   begin $display("FAIL too few paddle hits"); errors = errors + 1; end
         if (spawns == 0) begin $display("FAIL no power-up ever spawned"); errors = errors + 1; end
 

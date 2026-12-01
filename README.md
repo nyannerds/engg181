@@ -28,7 +28,7 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 
 ## Power-ups
 
-A box appears in the court 5 s into a match, and the next one 8–12 s after the previous box is used. The box stays until the ball passes through it (it does not time out and survives points), and then the player who hit the ball last gets the power-up.
+The first box appears 5 s into a match, then a new one every 8–12 s, up to 5 on the court at once. A box stays until the ball passes through it (it does not time out and survives points), and then the player who hit the ball last gets the power-up.
 
 | Box colour | Effect |
 |---|---|

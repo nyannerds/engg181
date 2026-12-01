@@ -27,10 +27,10 @@ module pong_game (
     output wire [6:0]         p1_h,
     output wire [9:0]         p2_y,
     output wire [6:0]         p2_h,
-    output wire               box_on,
-    output wire [9:0]         box_x,
-    output wire [9:0]         box_y,
-    output wire [1:0]         box_type,
+    output wire [4:0]         box_on,    // one bit per box slot (5 slots)
+    output wire [49:0]        box_x,     // 5 x 10 bits, slot i at [10*i +: 10]
+    output wire [49:0]        box_y,
+    output wire [9:0]         box_type,  // 5 x 2 bits, slot i at [2*i +: 2]
     output wire [2:0]         p1_fx,     // {slow, shrink, big}
     output wire [2:0]         p2_fx
 );
@@ -458,16 +458,19 @@ endmodule
 // ====== powerup_ctrl ======
 // ======================================================================
 
-// Spawns a power-up box at a random spot, detects when the ball passes
-// through it, and runs the effect timers for both players. The box stays
-// until it is used (it survives points); the next one spawns 8-12 s later.
-// The player who LAST HIT the ball gets the power-up.
+// Spawns power-up boxes at random spots (a new one every 8-12 s, up to
+// MAX_BOXES on the court at once), detects when the ball passes through a
+// box, and runs the effect timers for both players. A box stays until it is
+// used. The player who LAST HIT the ball gets the power-up.
 //
 //   type      colour  effect                                   duration
 //   BIG       green   collector's paddle 1.5x taller           6 s
 //   SHRINK    red     opponent's paddle half height            6 s
 //   FAST      yellow  ball speed x2 until the next paddle hit  -
 //   SLOW      blue    opponent's paddle moves at half speed    6 s
+//
+// Box slot i: box_on[i], box_x[10*i +: 10], box_y[10*i +: 10], box_type[2*i +: 2].
+// The port widths are fixed for MAX_BOXES = 5.
 module powerup_ctrl (
     input  wire               clk,
     input  wire               rst,
@@ -475,15 +478,15 @@ module powerup_ctrl (
     input  wire               enable,      // SW2: power-ups on/off
     input  wire               active,      // ball in play and not paused
     input  wire               clear,       // pulse: new point, wipe the effects
-    input  wire               clear_box,   // pulse: new match, also remove the box
+    input  wire               clear_box,   // pulse: new match, also remove the boxes
     input  wire [15:0]        rnd,
     input  wire signed [10:0] ball_x,
     input  wire [9:0]         ball_y,
     input  wire               last_hitter, // 0 = P1, 1 = P2
-    output reg                box_on,
-    output reg  [9:0]         box_x,
-    output reg  [9:0]         box_y,
-    output reg  [1:0]         box_type,
+    output reg  [4:0]         box_on,
+    output reg  [49:0]        box_x,
+    output reg  [49:0]        box_y,
+    output reg  [9:0]         box_type,
     output wire [2:0]         p1_fx,       // {slow, shrink, big}
     output wire [2:0]         p2_fx,
     output reg                fast_pulse
@@ -493,16 +496,46 @@ module powerup_ctrl (
     reg [8:0] p1_big_t, p1_shr_t, p1_slow_t;
     reg [8:0] p2_big_t, p2_shr_t, p2_slow_t;
     reg [9:0] spawn_t;
+    integer   i, k, ci;
 
     assign p1_fx = {|p1_slow_t, |p1_shr_t, |p1_big_t};
     assign p2_fx = {|p2_slow_t, |p2_shr_t, |p2_big_t};
 
+    // ---- which boxes the ball is touching ---------------------------------
     wire [9:0] bx = ball_x[9:0];
-    wire hit_box = box_on && (ball_x >= 0) &&
-                   (bx < box_x + BOX_SIZE) && (bx + BALL_SIZE > box_x) &&
-                   (ball_y < box_y + BOX_SIZE) && (ball_y + BALL_SIZE > box_y);
+    reg  [4:0] hit;
+    always @* begin
+        for (i = 0; i < MAX_BOXES; i = i + 1)
+            hit[i] = box_on[i] && (ball_x >= 0) &&
+                     (bx < box_x[i*10 +: 10] + BOX_SIZE) && (bx + BALL_SIZE > box_x[i*10 +: 10]) &&
+                     (ball_y < box_y[i*10 +: 10] + BOX_SIZE) && (ball_y + BALL_SIZE > box_y[i*10 +: 10]);
+    end
+    wire hit_box = |hit;
 
+    // ---- candidate spot for the next box ------------------------------------
+    wire [9:0] cand_x     = 10'd192 + rnd[7:0];                 // 192..447
+    wire [9:0] cand_y     = 10'd80 + rnd[15:8] + rnd[13:8];     // 80..398
+    wire [1:0] cand_type  = rnd[9:8] ^ rnd[1:0];
     wire [9:0] next_spawn = SPAWN_BASE_FRAMES + rnd[7:0];
+
+    // first free slot, and whether the candidate would overlap a live box
+    reg       have_free, overlap;
+    reg [2:0] free_idx;
+    always @* begin
+        have_free = 1'b0;
+        overlap   = 1'b0;
+        free_idx  = 3'd0;
+        for (k = 0; k < MAX_BOXES; k = k + 1) begin
+            if (box_on[k]) begin
+                if ((cand_x < box_x[k*10 +: 10] + BOX_SIZE) && (cand_x + BOX_SIZE > box_x[k*10 +: 10]) &&
+                    (cand_y < box_y[k*10 +: 10] + BOX_SIZE) && (cand_y + BOX_SIZE > box_y[k*10 +: 10]))
+                    overlap = 1'b1;
+            end else if (!have_free) begin
+                have_free = 1'b1;
+                free_idx  = k[2:0];
+            end
+        end
+    end
 
     always @(posedge clk) begin
         fast_pulse <= 1'b0;
@@ -510,10 +543,10 @@ module powerup_ctrl (
         if (rst || clear_box || !enable) begin
             p1_big_t <= 9'd0; p1_shr_t <= 9'd0; p1_slow_t <= 9'd0;
             p2_big_t <= 9'd0; p2_shr_t <= 9'd0; p2_slow_t <= 9'd0;
-            box_on   <= 1'b0;
+            box_on   <= 5'd0;
             spawn_t  <= FIRST_SPAWN_FRAMES;
         end else if (clear) begin
-            // new point: effects end, but a box nobody has used stays put
+            // new point: effects end, but boxes nobody has used stay put
             p1_big_t <= 9'd0; p1_shr_t <= 9'd0; p1_slow_t <= 9'd0;
             p2_big_t <= 9'd0; p2_shr_t <= 9'd0; p2_slow_t <= 9'd0;
         end else if (tick && active) begin
@@ -525,11 +558,11 @@ module powerup_ctrl (
             if (p2_shr_t  != 0) p2_shr_t  <= p2_shr_t  - 9'd1;
             if (p2_slow_t != 0) p2_slow_t <= p2_slow_t - 9'd1;
 
-            if (box_on) begin
-                if (hit_box) begin
-                    box_on  <= 1'b0;
-                    spawn_t <= next_spawn;
-                    case (box_type)
+            // collect every box the ball touches
+            for (ci = 0; ci < MAX_BOXES; ci = ci + 1) begin
+                if (hit[ci]) begin
+                    box_on[ci] <= 1'b0;
+                    case (box_type[ci*2 +: 2])
                         PU_BIG:
                             if (!last_hitter) begin p1_big_t <= EFFECT_FRAMES; p1_shr_t <= 9'd0; end
                             else              begin p2_big_t <= EFFECT_FRAMES; p2_shr_t <= 9'd0; end
@@ -543,13 +576,19 @@ module powerup_ctrl (
                             else              p1_slow_t <= EFFECT_FRAMES;
                     endcase
                 end
-            end else if (spawn_t == 0) begin
-                box_on   <= 1'b1;
-                box_x    <= 10'd192 + rnd[7:0];                // 192..447
-                box_y    <= 10'd80 + rnd[15:8] + rnd[13:8];    // 80..398
-                box_type <= rnd[9:8] ^ rnd[1:0];
-            end else begin
+            end
+
+            // spawn interval: one new box each time the timer runs out
+            if (spawn_t != 10'd0) begin
                 spawn_t <= spawn_t - 10'd1;
+            end else if (!have_free) begin
+                spawn_t <= next_spawn;               // court full: skip this interval
+            end else if (!overlap) begin             // else try another spot next frame
+                box_on[free_idx]              <= 1'b1;
+                box_x[free_idx*10 +: 10]      <= cand_x;
+                box_y[free_idx*10 +: 10]      <= cand_y;
+                box_type[free_idx*2 +: 2]     <= cand_type;
+                spawn_t                       <= next_spawn;
             end
         end
     end

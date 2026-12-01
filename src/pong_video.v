@@ -20,10 +20,10 @@ module renderer (
     input  wire [6:0]         p1_h,
     input  wire [9:0]         p2_y,
     input  wire [6:0]         p2_h,
-    input  wire               box_on,
-    input  wire [9:0]         box_x,
-    input  wire [9:0]         box_y,
-    input  wire [1:0]         box_type,
+    input  wire [4:0]         box_on,      // 5 power-up box slots
+    input  wire [49:0]        box_x,       // slot i at [10*i +: 10]
+    input  wire [49:0]        box_y,
+    input  wire [9:0]         box_type,    // slot i at [2*i +: 2]
     input  wire [2:0]         p1_fx,       // {slow, shrink, big}
     input  wire [2:0]         p2_fx,
     input  wire               text_on,
@@ -67,28 +67,35 @@ module renderer (
     wire ball = show_ball && (xs >= ball_x) && (xs < ball_x + BALL_SIZE) &&
                 (y >= ball_y) && (y < ball_y + BALL_SIZE);
 
-    // ---- power-up box (square ring with a dot in the middle) ------------
-    wire in_box = show_ball && box_on &&
-                  (x >= box_x) && (x < box_x + BOX_SIZE) &&
-                  (y >= box_y) && (y < box_y + BOX_SIZE);
-    wire [9:0] bxr = x - box_x;
-    wire [9:0] byr = y - box_y;
+    // ---- power-up boxes (square ring with a dot in the middle) ---------
     localparam BOX_RING = 8;                    // ring thickness
     localparam BOX_MID  = BOX_SIZE / 2;         // dot is 8x8 around the centre
-    wire box_hole = (bxr >= BOX_RING) && (bxr < BOX_SIZE - BOX_RING) &&
-                    (byr >= BOX_RING) && (byr < BOX_SIZE - BOX_RING) &&
-                    !((bxr >= BOX_MID - 4) && (bxr < BOX_MID + 4) &&
-                      (byr >= BOX_MID - 4) && (byr < BOX_MID + 4));
-    wire box = in_box && !box_hole;
-
+    reg        box;
     reg [11:0] box_col;
+    reg [9:0]  bxr, byr;
+    integer    bi;
     always @* begin
-        case (box_type)
-            PU_BIG:    box_col = C_BIG;
-            PU_SHRINK: box_col = C_SHRINK;
-            PU_FAST:   box_col = C_FASTPU;
-            default:   box_col = C_SLOW;
-        endcase
+        box     = 1'b0;
+        box_col = C_BG;
+        for (bi = 0; bi < MAX_BOXES; bi = bi + 1) begin
+            bxr = x - box_x[bi*10 +: 10];
+            byr = y - box_y[bi*10 +: 10];
+            if (show_ball && box_on[bi] &&
+                (x >= box_x[bi*10 +: 10]) && (bxr < BOX_SIZE) &&
+                (y >= box_y[bi*10 +: 10]) && (byr < BOX_SIZE) &&
+                !((bxr >= BOX_RING) && (bxr < BOX_SIZE - BOX_RING) &&
+                  (byr >= BOX_RING) && (byr < BOX_SIZE - BOX_RING) &&
+                  !((bxr >= BOX_MID - 4) && (bxr < BOX_MID + 4) &&
+                    (byr >= BOX_MID - 4) && (byr < BOX_MID + 4)))) begin
+                box = 1'b1;
+                case (box_type[bi*2 +: 2])
+                    PU_BIG:    box_col = C_BIG;
+                    PU_SHRINK: box_col = C_SHRINK;
+                    PU_FAST:   box_col = C_FASTPU;
+                    default:   box_col = C_SLOW;
+                endcase
+            end
+        end
     end
 
     // ---- active-effect icons in the top bar -----------------------------

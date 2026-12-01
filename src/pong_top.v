@@ -67,11 +67,13 @@ module pong_top (
     // ---- game logic --------------------------------------------------------
     wire [2:0]         state;
     wire [3:0]         score1, score2;
-    wire               winner, ball_fast, box_on;
+    wire               winner, ball_fast;
+    wire [4:0]         box_on;
     wire signed [10:0] ball_x;
-    wire [9:0]         ball_y, p1_y, p2_y, box_x, box_y;
+    wire [9:0]         ball_y, p1_y, p2_y;
+    wire [49:0]        box_x, box_y;
     wire [6:0]         p1_h, p2_h;
-    wire [1:0]         box_type;
+    wire [9:0]         box_type;
     wire [2:0]         p1_fx, p2_fx;
 
     pong_game u_game (

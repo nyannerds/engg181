@@ -19,10 +19,10 @@ set_global_assignment -name VERILOG_FILE src/pong_video.v
 set_location_assignment PIN_L1  -to CLOCK_50
 
 # ---- Push buttons (active low) ---------------------------------------------
-set_location_assignment PIN_R22 -to KEY[0]
-set_location_assignment PIN_R21 -to KEY[1]
-set_location_assignment PIN_T22 -to KEY[2]
-set_location_assignment PIN_T21 -to KEY[3]
+set_location_assignment PIN_R22 -to PB[0]
+set_location_assignment PIN_R21 -to PB[1]
+set_location_assignment PIN_T22 -to PB[2]
+set_location_assignment PIN_T21 -to PB[3]
 
 # ---- Slide switches -------------------------------------------------------
 set_location_assignment PIN_L22 -to SW[0]

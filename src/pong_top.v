@@ -8,8 +8,8 @@
 // Top level for the Altera DE1 (Cyclone II EP2C20F484C7).
 //
 // Controls
-//   KEY3 / KEY2 : P1 (left, blue) up / down
-//   KEY1 / KEY0 : P2 (right, orange) up / down
+//   PB3 / PB2   : P1 (left, blue) up / down
+//   PB1 / PB0   : P2 (right, orange) up / down
 //   SW0         : run (up) / pause (down); flipping it up also starts a match
 //   SW2         : power-ups on
 //   SW9         : reset
@@ -21,7 +21,7 @@
 //   LEDG[6:4]   : game state (debug), LEDG[7] : SW0 run
 module pong_top (
     input  wire       CLOCK_50,
-    input  wire [3:0] KEY,          // active low
+    input  wire [3:0] PB,           // active low
     input  wire [9:0] SW,
     output reg        VGA_HS,
     output reg        VGA_VS,
@@ -49,7 +49,7 @@ module pong_top (
     reg [3:0] key_m, key_s;
     reg [9:0] sw_m,  sw_s;
     always @(posedge clk25) begin
-        key_m <= ~KEY;  key_s <= key_m;   // 1 = pressed
+        key_m <= ~PB;  key_s <= key_m;   // 1 = pressed
         sw_m  <= SW;    sw_s  <= sw_m;
     end
 

@@ -28,14 +28,14 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 
 ## Power-ups
 
-The first box appears 5 s into a match, then a new one every 8–12 s, up to 5 on the court at once. A box stays until the ball passes through it (it does not time out and survives points), and then the player who hit the ball last gets the power-up.
+The first box appears 5 s into a match, then a new one every 8–12 s, up to 5 on the court at once. A box stays until the ball passes through it (it does not time out and survives points), and then the player who hit the ball last gets the power-up. Every effect ends as soon as the ball is hit again (a paddle effect ends when that paddle next returns the ball; a miss ends it too), and two boxes in a row are never the same type.
 
 | Box colour | Effect |
 |---|---|
-| Green | Your paddle is 1.5x taller for 6 s |
-| Red | Opponent's paddle is half height for 6 s |
+| Green | Your paddle is 1.5x taller until it next hits the ball |
+| Red | Opponent's paddle is half height until it next hits the ball |
 | Yellow | Ball moves at double speed until the next paddle hit |
-| Blue | Opponent's paddle moves at half speed for 6 s |
+| Blue | Opponent's paddle moves at half speed until it next hits the ball |
 
 ## Build
 

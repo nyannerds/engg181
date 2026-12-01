@@ -186,6 +186,45 @@ module text_overlay (
         endcase
     end
 
+    // ---- switch hints (title screen only) --------------------------------
+    // Smaller text: the 8x8 font scaled x2 -> 16x16 cells, up to 40 per line.
+    function [191:0] hint_str;   // right-aligned, like msg_str
+        input [1:0] id;
+        case (id)
+            2'd1:    hint_str = "SW0 UP RUN DOWN PAUSE";
+            2'd2:    hint_str = "SW2 UP POWER UPS ON";
+            2'd3:    hint_str = "SW9 UP RESET";
+            default: hint_str = 192'd0;
+        endcase
+    endfunction
+
+    function [4:0] hint_len;
+        input [1:0] id;
+        case (id)
+            2'd1:    hint_len = 5'd21;
+            2'd2:    hint_len = 5'd19;
+            2'd3:    hint_len = 5'd12;
+            default: hint_len = 5'd0;
+        endcase
+    endfunction
+
+    // hint bands: 384..399, 408..423, 432..447
+    wire       title  = (state == S_TITLE);
+    wire       in_h1  = title && (y >= 384) && (y < 400);
+    wire       in_h2  = title && (y >= 408) && (y < 424);
+    wire       in_h3  = title && (y >= 432) && (y < 448);
+    wire [1:0] hid    = in_h1 ? 2'd1 : in_h2 ? 2'd2 : in_h3 ? 2'd3 : 2'd0;
+    wire [9:0] hly    = in_h1 ? y - 10'd384 : in_h2 ? y - 10'd408 : y - 10'd432;
+
+    wire [4:0]   hlen    = hint_len(hid);
+    wire [191:0] hstr    = hint_str(hid);
+    wire [9:0]   hx0     = 10'd320 - {2'b00, hlen, 3'b000};     // centred
+    wire [9:0]   hx1     = hx0 + {1'b0, hlen, 4'b0000};
+    wire         in_hint = (hid != 2'd0) && (x >= hx0) && (x < hx1);
+    wire [9:0]   hmx     = x - hx0;
+    wire [4:0]   hcpos   = hlen - 5'd1 - hmx[8:4];              // index from the right
+    wire [7:0]   hint_ch = hstr[{hcpos, 3'b000} +: 8];
+
     // line bands: A 160..191, B 240..271, C 320..351
     wire in_a = (y >= 160) && (y < 192);
     wire in_b = (y >= 240) && (y < 272);
@@ -225,15 +264,15 @@ module text_overlay (
 
     // ---- one shared font ROM -------------------------------------------
     wire       use_score = in_s1 || in_s2;
-    wire [7:0] ch  = use_score ? score_ch : msg_ch;
-    wire [2:0] row = use_score ? sy[4:2]  : ly[4:2];
-    wire [2:0] col = use_score ? sx[4:2]  : mx[4:2];
+    wire [7:0] ch  = use_score ? score_ch : in_hint ? hint_ch : msg_ch;
+    wire [2:0] row = use_score ? sy[4:2]  : in_hint ? hly[3:1] : ly[4:2];
+    wire [2:0] col = use_score ? sx[4:2]  : in_hint ? hmx[3:1] : mx[4:2];
     wire [7:0] bits;
 
     char_rom u_font (.ch(ch), .row(row), .bits(bits));
 
     wire pix = bits[3'd7 - col];
-    assign text_on  = in_msg    && pix;
+    assign text_on  = (in_msg || in_hint) && pix;
     assign score_on = use_score && pix;
 endmodule
 
@@ -276,6 +315,7 @@ module char_rom (
             "P": g = 35'b11110_10001_10001_11110_10000_10000_10000;
             "R": g = 35'b11110_10001_10001_11110_10100_10010_10001;
             "S": g = 35'b01111_10000_10000_01110_00001_00001_11110;
+            "T": g = 35'b11111_00100_00100_00100_00100_00100_00100;
             "U": g = 35'b10001_10001_10001_10001_10001_10001_01110;
             "V": g = 35'b10001_10001_10001_10001_10001_01010_00100;
             "W": g = 35'b10001_10001_10001_10101_10101_10101_01010;

@@ -38,7 +38,7 @@ localparam PU_FAST   = 2'd2;  // ball speed x2 until next paddle hit
 localparam PU_SLOW   = 2'd3;  // opponent paddle moves at half speed
 
 // ---- Match flow -----------------------------------------------------------
-localparam WIN_SCORE    = 7;
+localparam WIN_SCORE    = 5;
 localparam SERVE_DELAY  = 60;   // frames before the ball launches
 localparam POINT_DELAY  = 45;   // frames after a point before next serve
 localparam OVER_LOCKOUT = 60;   // frames before game-over accepts a key

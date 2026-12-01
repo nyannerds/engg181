@@ -47,3 +47,4 @@ localparam S_SERVE = 3'd1;
 localparam S_PLAY  = 3'd2;
 localparam S_POINT = 3'd3;
 localparam S_OVER  = 3'd4;
+localparam S_READY = 3'd5;   // after a point: waits for a key before the next serve

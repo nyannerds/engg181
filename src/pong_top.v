@@ -95,7 +95,7 @@ module pong_top (
         .text_on(text_on), .score_on(score_on)
     );
 
-    wire        show_ball = (state == S_SERVE) || (state == S_PLAY) || (state == S_POINT);
+    wire        show_ball = (state == S_SERVE) || (state == S_PLAY) || (state == S_POINT) || (state == S_READY);
     wire [11:0] rgb;
 
     renderer u_draw (

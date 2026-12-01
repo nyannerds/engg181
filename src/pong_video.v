@@ -192,6 +192,9 @@ module text_overlay (
                 m_a = winner ? M_P2W : M_P1W;
                 m_b = M_PRESS;
             end
+            S_READY: begin
+                m_c = run ? M_PRESS : M_PAUSE;   // below the parked ball
+            end
             default:
                 if (!run) m_b = M_PAUSE;
         endcase

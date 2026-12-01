@@ -50,7 +50,7 @@ module pong_game (
         .launch_dir(launch_dir), .clear_fx(clear_fx), .clear_box(clear_box)
     );
 
-    wire in_match = (state == S_SERVE) || (state == S_PLAY) || (state == S_POINT);
+    wire in_match = (state == S_SERVE) || (state == S_PLAY) || (state == S_POINT) || (state == S_READY);
     wire live     = in_match && sw_run;             // paddles may move
     wire playing  = (state == S_PLAY) && sw_run;    // ball / power-ups advance
 
@@ -103,13 +103,14 @@ endmodule
 // ====== game_fsm ======
 // ======================================================================
 
-// Match flow:  TITLE -> SERVE -> PLAY -> POINT -> (SERVE ... | OVER) -> TITLE
+// Match flow:  TITLE -> SERVE -> PLAY -> POINT -> (READY -> SERVE ... | OVER) -> TITLE
 //   TITLE : start with any KEY (while SW0 is up) or by flipping SW0 up
 //   SERVE : ball parked at centre for SERVE_DELAY frames, then launched
 //   PLAY  : until the ball leaves the court -> point to the other player
 //   POINT : short pause; first to WIN_SCORE goes to OVER
+//   READY : ball parked at centre until any KEY is pressed (SW0 up), then SERVE
 //   OVER  : winner shown; any KEY (after a short lockout) returns to TITLE
-// SW0 low pauses SERVE / PLAY / POINT (all timers freeze).
+// SW0 low pauses SERVE / PLAY / POINT / READY (all timers freeze, keys ignored).
 module game_fsm (
     input  wire       clk,
     input  wire       rst,
@@ -206,11 +207,16 @@ module game_fsm (
                             timer  <= OVER_LOCKOUT;
                             state  <= S_OVER;
                         end else begin
-                            ball_serve <= 1'b1;
+                            ball_serve <= 1'b1;      // park the ball, wipe the effects
                             clear_fx   <= 1'b1;
-                            timer      <= SERVE_DELAY;
-                            state      <= S_SERVE;
+                            state      <= S_READY;   // ...and wait for a key
                         end
+                    end
+
+                S_READY:
+                    if (tick && run && key_edge) begin
+                        timer <= SERVE_DELAY;
+                        state <= S_SERVE;
                     end
 
                 S_OVER:

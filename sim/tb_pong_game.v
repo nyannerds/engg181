@@ -109,7 +109,7 @@ module tb_pong_game;
         end
     endtask
 
-    integer t, match;
+    integer t, match, ready_waits = 0;
     reg signed [10:0] bx_saved;
 
     initial begin
@@ -138,7 +138,22 @@ module tb_pong_game;
 
             // ---- play until game over -------------------------------------
             t = 0;
-            while (state != S_OVER && t < 400000) begin wait_ticks(1); t = t + 1; end
+            while (state != S_OVER && t < 400000) begin
+                if (state == S_READY) begin
+                    // after a point the game must wait for a key press
+                    bot_on = 0; key = 0;
+                    bx_saved = ball_x;
+                    wait_ticks(120);
+                    if (state !== S_READY || ball_x !== bx_saved) begin
+                        $display("FAIL next point started without a key press"); errors = errors + 1;
+                    end
+                    press_key;
+                    bot_on = 1;
+                    ready_waits = ready_waits + 1;
+                end else begin
+                    wait_ticks(1); t = t + 1;
+                end
+            end
             bot_on = 0; key = 0;
             if (state !== S_OVER) begin
                 $display("FAIL match %0d did not finish (score %0d-%0d)", match, score1, score2); errors = errors + 1;
@@ -160,6 +175,8 @@ module tb_pong_game;
         $display("steep returns=%0d  paddle hits=%0d  box spawns=%0d  max boxes at once=%0d  collected=%0d  effect seen=%0d  fast seen=%0d",
                  steep, hits, spawns, max_boxes, collects, fx_seen, fast_seen);
         if (hits < 10)   begin $display("FAIL too few paddle hits"); errors = errors + 1; end
+        $display("points waited for a key press=%0d", ready_waits);
+        if (ready_waits == 0) begin $display("FAIL READY state never reached"); errors = errors + 1; end
         if (spawns == 0) begin $display("FAIL no power-up ever spawned"); errors = errors + 1; end
 
         if (errors == 0) $display("PASS tb_pong_game");

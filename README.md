@@ -6,7 +6,7 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 - **Rally speed-up:** the ball gets faster the longer a rally lasts.
 - **2-player** head-to-head.
 - **Power-ups:** Big Paddle, Shrink Opponent, Fast Ball and Slow Opponent.
-- **Match flow:** title screen, serve, first to 7 wins, winner screen.
+- **Match flow:** title screen, serve, first to 7 wins, winner screen. After each point the ball waits at the centre until a button is pressed.
 - **Scores** on screen and on the seven-segment displays.
 
 ## Controls
@@ -24,7 +24,7 @@ This is Pong for the DE1 board (Cyclone II EP2C20F484C7), written in Verilog-200
 | HEX3–2 / HEX1–0 | P1 score / P2 score |
 | LEDR[0..2] / LEDG[0..2] | P1 / P2 effects: big, shrink, slow |
 | LEDR9 | Fast ball active |
-| LEDG[6:4] | Game state (debug): 0 title, 1 serve, 2 play, 3 point, 4 over |
+| LEDG[6:4] | Game state (debug): 0 title, 1 serve, 2 play, 3 point, 4 over, 5 ready |
 
 ## Power-ups
 
